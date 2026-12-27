@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Preview</title></head><body>
+<script>
+// Shows a page while it is being written. It is sealed off: it cannot see the chat, this PC or anyone's saved data.
+(() => {
+  const receive = (e) => {
+    if (e.source !== parent) return;
+    const { type, html } = e.data || {};
+    if (type === 'open') { document.open(); listen(); } // opening a page clears the listeners, so add them again
+    else if (type === 'write') { document.write(html); if (html.length < 3000) scrollTo({ top: 1e6, behavior: 'instant' }); } // follow the writing
+    else if (type === 'close') { document.close(); scrollTo({ top: 0, behavior: 'instant' }); }
+  };
+  const stay = (e) => { // links to other pages would leave the preview
+    const a = e.target.closest?.('a[href]');
+    if (a && !a.getAttribute('href').startsWith('#')) e.preventDefault();
+  };
+  const listen = () => { addEventListener('message', receive); addEventListener('click', stay, true); };
+  listen();
+  parent.postMessage('ready', '*');
+})();
+</script></body></html>

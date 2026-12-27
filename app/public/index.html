@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat | Team chat</title>
+<meta name="description" content="Download Ollama AI models, chat with them, and make pictures and short videos privately on your own computer.">
+<meta name="theme-color" content="#040a14">
+<link rel="icon" href="/logo.svg">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<aside aria-label="Models">
+  <header>
+    <h1><a href="/" aria-label="Team chat, home page"><img src="/logo.svg" alt="" width="50" height="36">Team <span>chat</span></a></h1>
+    <p id="summary" aria-live="polite">Connecting…</p>
+  </header>
+  <div id="offline" class="notice" hidden><strong>Ollama isn't running.</strong> Open the Ollama app from the Start menu. This page will reconnect by itself.</div>
+  <div id="connect" class="notice" hidden><strong>Not connected to your PC.</strong> Start Team chat on this computer, then press Connect. <button id="connectGo">Connect</button></div>
+  <details id="share">
+    <summary>Share online <span id="shareState"></span></summary>
+    <form id="shareForm">
+      <label for="passcode">Choose a passcode for your friends</label>
+      <input id="passcode" minlength="8" maxlength="100" required autocomplete="off" spellcheck="false" placeholder="At least 8 characters">
+      <button class="primary">Put online</button>
+      <p class="sub">People with the link and passcode can chat and make websites with any model on this PC, and lend you theirs. A model that is off comes on for them. They can't download or delete anything.</p>
+    </form>
+    <div id="shareOn" hidden>
+      <a id="shareLink" target="_blank" rel="noopener"></a>
+      <div class="shareBtns"><button id="shareCopy" class="primary">Copy link</button><button id="shareOff">Stop sharing</button></div>
+      <p class="sub">The link works while this website is running. You get a new one each time you share.</p>
+    </div>
+    <p id="shareError" class="sub bad" role="alert" hidden></p>
+  </details>
+  <details id="lend" hidden>
+    <summary>Lend my models</summary>
+    <form id="lendForm">
+      <p class="sub">Got Ollama on your PC? Let the people here use your models too. Your PC does the work.</p>
+      <label for="lendName">Your first name</label>
+      <input id="lendName" maxlength="20" required autocomplete="off" spellcheck="false">
+      <button class="primary">Get the helper</button>
+    </form>
+    <ol id="lendSteps" class="sub" hidden>
+      <li>Make sure the Ollama app is open.</li>
+      <li>Open <strong>lend-my-models.bat</strong> from your downloads. Windows may warn you, because it isn't from a known company. Only carry on if you trust the person who sent you this link.</li>
+      <li>Choose which models to lend, and keep the window open. Close it to stop.</li>
+    </ol>
+    <p class="sub">It only chats with the models you choose. It can't open your files. Windows only.</p>
+  </details>
+  <div id="list"></div>
+  <form id="custom">
+    <label for="customName">Add another model by name</label>
+    <div><input id="customName" placeholder="e.g. granite4:micro" autocomplete="off" spellcheck="false"><button>Download</button></div>
+    <a href="https://ollama.com/library" target="_blank" rel="noopener">Browse all Ollama models</a>
+    <a id="sites" href="/connect" hidden>Connected websites</a>
+  </form>
+</aside>
+<main>
+  <svg id="waves" viewBox="0 0 1400 880" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="w1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#05328f" stop-opacity=".75"/><stop offset="1" stop-color="#031541" stop-opacity=".1"/></linearGradient>
+      <linearGradient id="w2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#062c80" stop-opacity=".7"/><stop offset="1" stop-color="#020b22" stop-opacity=".1"/></linearGradient>
+      <linearGradient id="w3" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#0648c8"/><stop offset="1" stop-color="#03174a" stop-opacity=".25"/></linearGradient>
+      <radialGradient id="w4"><stop offset="0" stop-color="#0a3fae" stop-opacity=".55"/><stop offset="1" stop-color="#0a3fae" stop-opacity="0"/></radialGradient>
+    </defs>
+    <ellipse cx="0" cy="880" rx="420" ry="330" fill="url(#w4)"/>
+    <path fill="url(#w1)" d="M0 0H330C230 40 180 60 135 130 90 200 60 260 0 290Z"/>
+    <path fill="url(#w2)" d="M1150 0H1400V185C1300 200 1240 270 1160 300 1080 330 1010 300 1000 250 990 190 1090 110 1150 0Z"/>
+    <path fill="url(#w2)" d="M1400 510C1300 540 1270 640 1190 680 1090 730 960 740 880 880H1400Z"/>
+    <path fill="url(#w3)" d="M1400 640C1310 660 1280 740 1210 790 1160 825 1100 840 1070 880H1400Z"/>
+  </svg>
+  <header id="chatHead">
+    <button id="back">Models</button>
+    <div><h2 id="chatTitle"></h2><p id="chatMeta"></p></div>
+    <button id="clear" class="quiet"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.500h16M9 6V3.500h6V6M6 6.500 7 21h10l1-14.500M10 10.500v6.500M14 10.500v6.500" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></svg>Clear chat</button>
+  </header>
+  <div id="teamBar" role="group" aria-label="Models in the team" hidden></div>
+  <div id="log" tabindex="0" aria-label="Conversation"></div>
+  <p id="error" role="alert" hidden></p>
+  <form id="composer">
+    <div id="makers">
+      <button type="button" id="webToggle" aria-pressed="true"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9.500"/><path d="M2.500 12h19M12 2.500c6 6 6 13 0 19c-6-6-6-13 0-19"/></g></svg><span>Internet on</span></button>
+      <button type="button" id="addPic" hidden><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.500 12 19.500a5 5 0 0 1-7-7l8.500-8.500a3.300 3.300 0 0 1 4.700 4.700L9.800 17a1.700 1.700 0 0 1-2.400-2.400l7.600-7.600" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"/></svg>Add picture</button>
+      <button type="button" id="makeSite" hidden><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.500" y="4" width="19" height="16" rx="2.500" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 9h18M9.500 12 7 14.500 9.500 17M14.500 12l2.500 2.500-2.500 2.500" fill="none" stroke="currentColor" stroke-width="1.800"/></svg>Make website</button>
+      <button type="button" id="makeImage"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.500" y="4" width="19" height="16" rx="2.500" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="9" r="1.700" fill="currentColor"/><path d="m5 17 4.500-4.500 3 2.500 3.500-4 3.500 6z" fill="currentColor"/></svg>Make image</button>
+      <button type="button" id="makeVideo"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="3" fill="currentColor"/><path d="m17.500 10 4.500-3v10l-4.500-3z" fill="currentColor"/></svg>Make video</button>
+    </div>
+    <input type="file" id="picFile" accept="image/*" hidden>
+    <div id="picBox" aria-live="polite" hidden></div>
+    <label id="field"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 11l6 3 2 6 3.500-4L18 18z M9 14 21 3 11 20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round"/></svg><textarea id="input" rows="1" aria-label="Message"></textarea></label>
+    <button id="send" class="primary"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 11l6 3 2 6 3.500-4L18 18z M9 14 21 3 11 20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round"/></svg><span id="sendText">Send</span></button>
+  </form>
+</main>
+<dialog id="seerAsk" aria-labelledby="seerTitle" aria-describedby="seerWhy">
+  <h2 id="seerTitle"></h2>
+  <p id="seerWhy"></p>
+  <div><button type="button" id="seerNo"></button><button type="button" id="seerYes" class="primary"></button></div>
+</dialog>
+<section id="site" aria-label="Website preview">
+  <div id="siteDrag" role="separator" aria-orientation="vertical" aria-label="Drag to resize" aria-valuemin="20" aria-valuemax="75" tabindex="0"></div>
+  <header>
+    <button id="siteBack">Chat</button>
+    <div role="group" aria-label="View">
+      <button id="siteView" aria-pressed="true">Preview</button>
+      <button id="siteCode" aria-pressed="false">Edit code</button>
+    </div>
+    <p id="siteStatus" aria-live="polite"></p>
+    <button id="siteSave">Save</button>
+    <button id="siteClose">Close</button>
+  </header>
+  <div id="siteBody">
+    <iframe id="siteFrame" title="Your website" sandbox="allow-scripts allow-forms allow-modals"></iframe>
+    <textarea id="siteText" aria-label="Website code. Type here to change it." spellcheck="false" autocomplete="off" wrap="off" hidden></textarea>
+    <div id="siteEmpty"><strong>What should I build?</strong><p>Describe it in the chat, like "a website for my dog walking business". You'll see it appear here as it's written.</p></div>
+  </div>
+</section>
+<script src="/app.js"></script>
+<script src="/builder.js"></script>
+</body>
+</html>

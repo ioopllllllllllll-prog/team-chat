@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team chat: chat with a team of AI models on your PC</title>
+<meta name="description" content="Chat with AI models that run on your own computer. Use one at a time, or connect several so they work on the same question.">
+<meta name="theme-color" content="#040a14">
+<link rel="icon" href="/logo.svg">
+<link rel="stylesheet" href="/home.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="/"><img src="/logo.svg" alt="" width="88" height="63">Team chat</a>
+  <nav aria-label="Main">
+    <a href="#home" aria-current="true">Home</a>
+    <a href="#about">About</a>
+    <a href="/chat">Chat</a>
+  </nav>
+</header>
+<main>
+  <section id="home">
+    <div class="shapes" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <img class="mark" src="/logo.svg" alt="" width="430" height="310">
+    <h1>Team <span>chat</span></h1>
+    <p>Chat with your team, easily and instantly.</p>
+    <a class="start" href="/chat#team">Start Chatting
+      <svg viewBox="0 0 32 24" aria-hidden="true"><path d="M2 12h27M19 2l10 10-10 10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+  </section>
+  <section id="about">
+    <h2>Your team is made of AI models</h2>
+    <p>They run on this PC with Ollama. If you leave the internet on, search words go to Wikipedia, DuckDuckGo or a weather service.</p>
+    <dl>
+      <div><dt>Turn on any model</dt><dd>Download a model, flip its switch and start chatting.</dd></div>
+      <div><dt>Connect them</dt><dd>With two or more models, each one improves the answer before the last one finishes it.</dd></div>
+      <div><dt>Make pictures</dt><dd>Add the image maker, then ask any model for a picture.</dd></div>
+    </dl>
+  </section>
+</main>
+<script>
+  // Underline whichever section is on screen.
+  const links = document.querySelectorAll('nav a[href^="#"]');
+  new IntersectionObserver(([e]) => links.forEach((a) =>
+    (a.hash === '#about') === e.isIntersecting ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')),
+  { rootMargin: '-50% 0px -49% 0px' }).observe(document.getElementById('about'));
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+[
+  { "name": "gemma3:270m", "title": "Gemma 3 270M", "size": 291554440, "about": "Tiny and very fast. Good for a first try." },
+  { "name": "qwen3:0.6b", "title": "Qwen 3 0.6B", "size": 522653277, "about": "Small model that thinks before it answers." },
+  { "name": "gemma3:1b", "title": "Gemma 3 1B", "size": 806067267, "about": "Quick everyday chat and rewriting." },
+  { "name": "qwen2.5-coder:1.5b", "title": "Qwen 2.5 Coder 1.5B", "size": 986061602, "about": "Writes and explains short code." },
+  { "name": "deepseek-r1:1.5b", "title": "DeepSeek R1 1.5B", "size": 1117322281, "about": "Works through problems step by step." },
+  { "name": "llama3.2:1b", "title": "Llama 3.2 1B", "size": 1321097844, "about": "Fast and reliable." },
+  { "name": "qwen2.5-coder:3b", "title": "Qwen 2.5 Coder 3B", "size": 1929912139, "about": "Stronger coding help." },
+  { "name": "qwen3-vl:2b-instruct", "title": "Qwen 3 VL 2B", "size": 1930579880, "about": "Can look at pictures and answer questions about them." },
+  { "name": "llama3.2:3b", "title": "Llama 3.2 3B", "size": 2019392628, "about": "Good all-rounder for chat and summaries." },
+  { "name": "phi4-mini:3.8b", "title": "Phi-4 Mini", "size": 2491876363, "about": "Good at maths and logic for its size." },
+  { "name": "qwen3:4b", "title": "Qwen 3 4B", "size": 2497293444, "about": "Careful answers, with visible thinking." },
+  { "name": "gemma3:4b", "title": "Gemma 3 4B", "size": 3350272259, "about": "Better writing, and can see pictures. Slower on small graphics cards." },
+  { "name": "mistral:7b", "title": "Mistral 7B", "size": 4372823897, "about": "Larger general model. Needs patience on 4 GB cards." },
+  { "name": "qwen3:8b", "title": "Qwen 3 8B", "size": 5225387677, "about": "Strong all-rounder. Slow on small graphics cards." },
+  { "name": "qwen3.5:9b", "title": "Qwen 3.5 9B", "size": 6550825373, "about": "The smartest one here for general questions, but slow. Turning it on may switch others off." },
+  { "name": "mimo-v2.6:9b", "title": "MiMo V2.6 9B", "size": 6550810853, "about": "The best one here for coding. Slow, and turning it on may switch others off." }
+]
