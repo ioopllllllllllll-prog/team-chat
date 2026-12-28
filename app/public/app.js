@@ -426,26 +426,67 @@ async function moveIn() {
   location.reload();
 }
 
-// Only ever opens the kind of address Share online makes.
+// With a website connected, the link is that website plus the code, which is short and never changes.
+const shareUrl = (s) => (s.code && s.site ? `${s.site}/chat/#${s.code}` : s.url);
+
+// Finds the Share online link behind a short code. The PC leaves it there locked, see code.js.
+const CODE = /^([a-hjkmnp-z2-9]{4})[- ]?([a-hjkmnp-z2-9]{4})$/i;
+async function lookUp(text) {
+  const code = CODE.exec(text).slice(1).join('-').toLowerCase();
+  const bytes = (s) => new TextEncoder().encode(s);
+  const secret = await crypto.subtle.importKey('raw', bytes(code), 'PBKDF2', false, ['deriveBits']);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: bytes('team chat share code'), iterations: 300000, hash: 'SHA-256' }, secret, 512));
+  const key = await crypto.subtle.importKey('raw', bits.slice(0, 32), 'AES-GCM', false, ['decrypt']);
+  const topic = 'tc' + [...bits.slice(32, 52)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const res = await fetch(`https://ntfy.sh/${topic}/json?poll=1&since=12h`, { cache: 'no-store' }).catch(() => null);
+  if (!res?.ok) throw new Error("The code couldn't be checked. Try again in a moment.");
+  for (const row of (await res.text()).trim().split('\n').reverse()) {
+    let url;
+    try {
+      const data = Uint8Array.from(atob(JSON.parse(row).message), (c) => c.charCodeAt(0));
+      ({ url } = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(0, 12) }, key, data.slice(12)))));
+    } catch { continue; } // not left by the PC
+    if (url) return url;
+    break;
+  }
+  throw new Error('Nothing is online with that code. Check it, and make sure Share online is on.');
+}
+
+// Takes a code or a link. Only ever opens the kind of address Share online makes.
+const LONG = /^(?:https:\/\/)?([a-z0-9-]+\.trycloudflare\.com)(?:\/\S*)?$/i;
+async function join(text) {
+  text = text.trim().replace(/^https:\/\/\S+#/, ''); // the website's own short link works too
+  const host = LONG.exec(CODE.test(text) ? await lookUp(text) : text)?.[1];
+  if (!host) throw new Error("That isn't a code or link from Share online.");
+  location.href = `https://${host}/`;
+}
+let early = PC && CODE.test(location.hash.slice(1)) ? location.hash.slice(1) : null; // opened with the short link
+
 function joinForm() {
-  const field = el('input', { id: 'joinLink', inputMode: 'url', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, required: true, placeholder: 'Paste the link here' });
-  const bad = el('p', { className: 'sub bad', hidden: true, textContent: "That isn't a Share online link. It ends in trycloudflare.com." });
+  const field = el('input', { id: 'joinLink', inputMode: 'url', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, required: true, placeholder: 'e.g. k7m2-qx8p' });
+  const bad = el('p', { className: 'sub bad', hidden: true });
+  const go = el('button', { className: 'primary', textContent: 'Open chat' });
   bad.setAttribute('role', 'alert');
-  return el('form', { className: 'join', onsubmit: (e) => {
+  const form = el('form', { className: 'join', onsubmit: async (e) => {
     e.preventDefault();
-    const host = /^(?:https:\/\/)?([a-z0-9-]+\.trycloudflare\.com)(?:\/\S*)?$/i.exec(field.value.trim())?.[1];
-    bad.hidden = !!host;
-    if (host) location.href = `https://${host}/`;
-  } }, el('label', { htmlFor: 'joinLink', textContent: 'Share online link' }), field, bad, el('button', { className: 'primary', textContent: 'Open chat' }));
+    bad.hidden = go.disabled = true;
+    go.textContent = 'Finding your PC…';
+    try { await join(field.value); }
+    catch (err) { bad.textContent = err.message; bad.hidden = false; }
+    go.disabled = false;
+    go.textContent = 'Open chat';
+  } }, el('label', { htmlFor: 'joinLink', textContent: 'Code or link' }), field, bad, go);
+  if (early) { field.value = early; early = null; setTimeout(() => form.requestSubmit()); }
+  return form;
 }
 
 function welcome(have) {
   const box = (big, small, ...more) => el('div', { className: 'empty' }, el('img', { className: 'hero', src: '/logo.svg', alt: '', width: 194, height: 140 }), el('strong', { textContent: big }), el('p', { textContent: small }), ...more);
-  if (state?.away && PHONE) return box('Use your PC from this phone', 'The AI runs on your PC, not on your phone. On your PC, open Team chat, choose Share online and press Put online. Then paste the link it gives you here.', joinForm());
+  if (state?.away && PHONE) return box('Use your PC from this phone', 'The AI runs on your PC, not on your phone. On your PC, open Team chat, choose Share online and press Put online. Then type the code it gives you here.', joinForm());
   if (state?.away) {
-    const note = el('p', { id: 'notHere', className: 'sub bad', hidden: true }, "Team chat isn't running on this computer. If it's on another PC, paste its link above. If it's open here, your browser may be blocking it: ", el('a', { href: CONNECT, textContent: 'open it anyway' }), '.');
+    const note = el('p', { id: 'notHere', className: 'sub bad', hidden: true }, "Team chat isn't running on this computer. If it's on another PC, type its code above. If it's open here, your browser may be blocking it: ", el('a', { href: CONNECT, textContent: 'open it anyway' }), '.');
     note.setAttribute('role', 'alert');
-    return box('Connect to your PC', 'The AI runs on the PC that has Team chat. On that PC, choose Share online and press Put online. Then paste the link here.', joinForm(),
+    return box('Connect to your PC', 'The AI runs on the PC that has Team chat. On that PC, choose Share online and press Put online. Then type the code here.', joinForm(),
       el('div', { className: 'connectBtns' }, el('button', { textContent: 'Team chat is on this computer', onclick: connect }), el('a', { href: '/#get', textContent: 'Get Team chat' })), note);
   }
   if (!state?.online) return box(state ? 'Waiting for Ollama' : 'Connecting…', state ? 'Open the Ollama app and this page will reconnect by itself.' : '');
@@ -855,7 +896,13 @@ function renderShare() {
   $('shareState').className = s.url ? 'live' : '';
   $('shareForm').hidden = s.on;
   $('shareOn').hidden = !s.url;
-  if (s.url) { $('shareLink').href = s.url; $('shareLink').textContent = s.url.replace('https://', ''); }
+  if (s.url) {
+    const link = shareUrl(s);
+    $('shareLink').href = link;
+    $('shareLink').textContent = link.replace('https://', '');
+    $('shareCodeBox').hidden = !s.code;
+    $('shareCode').textContent = s.code || '';
+  }
   $('shareError').textContent = s.error || '';
   $('shareError').hidden = !s.error;
 }
@@ -868,7 +915,7 @@ $('shareForm').addEventListener('submit', async (e) => {
 });
 $('shareOff').addEventListener('click', () => post('/api/share-off', {}).then(refresh));
 $('shareCopy').addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText(state.share.url); $('shareCopy').textContent = 'Copied'; } catch { $('shareCopy').textContent = 'Copy failed'; }
+  try { await navigator.clipboard.writeText(shareUrl(state.share)); $('shareCopy').textContent = 'Copied'; } catch { $('shareCopy').textContent = 'Copy failed'; }
   setTimeout(() => { $('shareCopy').textContent = 'Copy link'; }, 1500);
 });
 
@@ -910,3 +957,4 @@ addEventListener('load', async function loop() {
   offerSeer();
   setTimeout(loop, state && (state.media?.job || state.media?.packs.some((p) => p.job && !p.job.error) || Object.keys(state.jobs).length || state.loading.length || (state.share?.on && !state.share.url)) ? 1000 : 3000);
 });
+addEventListener('hashchange', () => { if (PC && CODE.test(location.hash.slice(1))) location.reload(); }); // the short link, opened in a tab that is already here

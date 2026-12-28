@@ -13,6 +13,7 @@ const { Readable } = require('stream');
 const { pipeline } = require('stream/promises');
 const build = require('./build');
 const lend = require('./lend');
+const code = require('./code');
 
 const EXE = process.env.CLOUDFLARED || path.join(os.homedir(), 'ModelSwitchboard', 'cloudflared', 'cloudflared.exe');
 const scrypt = promisify(crypto.scrypt);
@@ -182,6 +183,7 @@ module.exports = ({ models, media, web, look, files, port }) => {
     lastError = error;
     if (!s) return;
     lend.clear();
+    s.forget?.();
     s.child?.kill();
     s.server?.close();
     s.server?.closeAllConnections();
@@ -194,7 +196,9 @@ module.exports = ({ models, media, web, look, files, port }) => {
       if (on !== s) return;
       if (await dns.resolve4(new URL(url).host).then(() => true, () => false)) break;
     }
-    if (on === s) s.url = url;
+    if (on !== s) return;
+    s.url = url;
+    s.forget = code.keep(url, (c) => { s.code = c; });
   }
 
   // Sharing needs Cloudflare's own program. It is only kept if Windows confirms that Cloudflare signed it.
@@ -214,14 +218,14 @@ module.exports = ({ models, media, web, look, files, port }) => {
 
   async function start(passcode) {
     if (on) throw new Error('The chat is already online.');
-    const code = String(passcode || '').trim();
-    if (code.length < 8) throw new Error('Use a passcode with at least 8 characters.');
+    const pass = String(passcode || '').trim();
+    if (pass.length < 8) throw new Error('Use a passcode with at least 8 characters.');
     if (!fs.existsSync(EXE)) await (getting ||= getProgram().finally(() => { getting = null; }));
     if (on) throw new Error('The chat is already online.');
     const s = on = { salt: crypto.randomBytes(16), sessions: new Map(), guesses: new Map(), url: null };
     lastError = null;
     try {
-      s.hash = await scrypt(code, s.salt, 32);
+      s.hash = await scrypt(pass, s.salt, 32);
       s.server = http.createServer(handle);
       await new Promise((ok, no) => s.server.once('error', no).listen(port, '127.0.0.1', ok));
     } catch (e) { stop('Sharing could not start.'); throw new Error('Sharing could not start.'); }
@@ -240,7 +244,7 @@ module.exports = ({ models, media, web, look, files, port }) => {
     setTimeout(() => { if (on === s && !s.checking) stop("Cloudflare didn't give out a link. Try again in a minute."); }, 60e3).unref();
   }
 
-  return { start, stop, state: () => ({ on: !!on, url: on?.url || null, error: lastError, needs: !fs.existsSync(EXE), visitors: on?.sessions.size || 0 }) };
+  return { start, stop, state: () => ({ on: !!on, url: on?.url || null, code: on?.code || null, error: lastError, needs: !fs.existsSync(EXE), visitors: on?.sessions.size || 0 }) };
 };
 
 module.exports.toFriend = toFriend;

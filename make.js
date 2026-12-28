@@ -27,7 +27,7 @@ put('index.html', swap(read('public/home.html'),
   ['</section>\n</main>', `</section>
   <section id="get">
     <h2>Get it on your PC</h2>
-    <p>It's free. The AI models run on your own Windows PC, so you only need to do this once. To use it on your phone or another computer, press Put online on your PC and open the link it gives you.</p>
+    <p>It's free. The AI models run on your own Windows PC, so you only need to do this once. To use it on your phone or another computer, press Put online on your PC and type the code it gives you on this website.</p>
     <ol>
       <li>Install <a href="https://ollama.com/download">Ollama</a> and <a href="https://nodejs.org">Node.js</a>.</li>
       <li><a href="/team-chat.zip" download>Download Team chat</a>, then right-click it and choose Extract All.</li>

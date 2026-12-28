@@ -50,7 +50,7 @@ function abilities() {
 
 async function state() {
   const [have, room] = await Promise.all([models.list(), storage.best()]);
-  const out = { ...have, jobs: {}, loading: [...loading], catalog: CATALOG, free: room.free, drive: room.drive, media: media.state(), share: share.state(), look: true, sites: sites.count(), lend: true, lent: lend.list() };
+  const out = { ...have, jobs: {}, loading: [...loading], catalog: CATALOG, free: room.free, drive: room.drive, media: media.state(), share: { ...share.state(), site: sites.first() }, look: true, sites: sites.count(), lend: true, lent: lend.list() };
   for (const [name, j] of jobs) out.jobs[name] = { status: j.status, done: j.done, total: j.total, error: j.error };
   return out;
 }

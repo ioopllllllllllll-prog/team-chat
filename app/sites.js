@@ -47,6 +47,7 @@ module.exports = {
   page: (url) => page(url ? clean(url) : null),
   allowed: (origin) => sites.includes(origin),
   count: () => sites.length,
+  first: () => sites[0] || null,
   connect(url, data) {
     const site = clean(url);
     if (!site) throw new Error('That is not a website address.');
