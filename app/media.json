@@ -2,12 +2,19 @@
   "files": {
     "engine": { "kind": "zip", "name": "engine-1307.zip", "size": 33000000, "url": "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1307-0a45f1e/sd-master-0a45f1e-bin-win-vulkan-x64.zip", "sha256": "c5243240d92027d2b59e835e8e863d83bfad5494b2ba551707189767ef56b8f8" },
     "sdturbo": { "name": "sd_turbo-f16-q8_0.gguf", "size": 2024000000, "url": "https://huggingface.co/Green-Sky/SD-Turbo-GGUF/resolve/main/sd_turbo-f16-q8_0.gguf", "sha256": "d50be7655f0a554cf8041c145d88b210bd5f3c545423119dee62ae08cae51580" },
+    "klein": { "name": "flux-2-klein-4b-Q4_0.gguf", "size": 2460378560, "url": "https://huggingface.co/leejet/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q4_0.gguf", "sha256": "d1023499ef3f2f82ff7c50e6778495195c1b6cc34835741778868428111f9ff4" },
+    "kleinvae": { "name": "full_encoder_small_decoder.safetensors", "size": 249519092, "url": "https://huggingface.co/black-forest-labs/FLUX.2-small-decoder/resolve/main/full_encoder_small_decoder.safetensors", "sha256": "ea4273f02d1fafbf8e1d1c2cf6018ed8748652eb0bf34f2dd91171f16f15ab62" },
+    "zimage": { "name": "z_image_turbo-Q3_K.gguf", "size": 3143559104, "url": "https://huggingface.co/leejet/Z-Image-Turbo-GGUF/resolve/main/z_image_turbo-Q3_K.gguf", "sha256": "4b44bdaa7814f20d7cf144e3939bd93aa32f50660204dd0c2aea5c5376232980" },
+    "zvae": { "name": "ae.safetensors", "size": 335304388, "url": "https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/vae/ae.safetensors", "sha256": "afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38" },
+    "qwen3": { "name": "Qwen3-4B-Q4_K_M.gguf", "size": 2497281312, "url": "https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf", "sha256": "f6f851777709861056efcdad3af01da38b31223a3ba26e61a4f8bf3a2195813a" },
     "wan": { "name": "Wan2.1-T2V-1.3B-Q4_K_S.gguf", "size": 893000000, "url": "https://huggingface.co/samuelchristlie/Wan2.1-T2V-1.3B-GGUF/resolve/main/Wan2.1-T2V-1.3B-Q4_K_S.gguf", "sha256": "9fa296a9ee5433750cd59cc451c169af735c9d7c0c4459c5e645da6903cc15fa" },
     "umt5": { "name": "umt5-xxl-encoder-Q3_K_S.gguf", "size": 2858000000, "url": "https://huggingface.co/city96/umt5-xxl-encoder-gguf/resolve/main/umt5-xxl-encoder-Q3_K_S.gguf", "sha256": "f64f8d6dc4d8a24276df69d0ccea789aae686f7417950a41e6568c30cb478a5c" },
     "wanvae": { "name": "wan_2.1_vae.safetensors", "size": 254000000, "url": "https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors", "sha256": "2fc39d31359a4b0a64f55876d8ff7fa8d780956ae2cb13463b0223e15148976b" }
   },
   "packs": [
-    { "id": "image", "title": "Image maker", "about": "Lets every chat model make pictures.", "files": ["engine", "sdturbo"] },
-    { "id": "video", "title": "Video maker", "about": "Two-second silent clips. Slow on small graphics cards.", "files": ["engine", "wan", "umt5", "wanvae"] }
+    { "id": "image-klein", "kind": "image", "title": "FLUX.2 klein", "about": "Smart image maker. Follows long descriptions well.", "files": ["engine", "klein", "kleinvae", "qwen3"] },
+    { "id": "image-z", "kind": "image", "title": "Z-Image Turbo", "about": "Smart image maker. Best for photos and words in pictures. Slowest.", "files": ["engine", "zimage", "zvae", "qwen3"] },
+    { "id": "image", "kind": "image", "title": "SD-Turbo", "about": "Basic image maker. Smallest and fastest.", "files": ["engine", "sdturbo"] },
+    { "id": "video", "kind": "video", "title": "Video maker", "about": "Two-second silent clips. Slow on small graphics cards.", "files": ["engine", "wan", "umt5", "wanvae"] }
   ]
 }

@@ -214,19 +214,31 @@ function renderTeamBar() {
   if (focus) bar.querySelector(`[data-member="${CSS.escape(focus)}"]`)?.focus();
 }
 
+const packs = (kind) => (state?.media?.packs || []).filter((p) => (p.kind || p.id) === kind);
+// The maker the person picked, or the smartest one that is ready.
+function maker(kind) {
+  const able = packs(kind).filter((p) => p.ready);
+  return able.find((p) => p.id === localStorage.getItem('maker ' + kind)) || able[0];
+}
+
 function packRow(p) {
+  const kind = p.kind || p.id;
+  const choice = p.ready && packs(kind).filter((x) => x.ready).length > 1;
+  const inUse = choice && maker(kind).id === p.id;
   const active = p.job && !p.job.error;
   const noRoom = !p.ready && !active && state.free != null && p.needs > state.free;
   const err = rowErrors['pack ' + p.id] || p.job?.error;
   const sub = active ? (p.job.status === 'Checking' ? 'Checking the download…' : `Downloading: ${gb(p.job.done)} of ${gb(p.job.total)}`)
-    : p.ready ? `Ready, ${gb(p.size)} on disk` : p.about + (noRoom ? ` Needs ${gb(p.needs)} of free disk space.` : '');
+    : p.ready ? `${inUse ? 'In use' : 'Ready'}, ${gb(p.size)} on disk` : p.about + (noRoom ? ` Needs ${gb(p.needs)} of free disk space.` : '');
   const b = el('button', p.ready
-    ? { className: 'remove', textContent: 'Delete', onclick: () => { if (confirm(`Delete the ${p.title.toLowerCase()} from this PC? Things you already made are kept.`)) packAct('remove', p.id); } }
+    ? { className: 'remove', textContent: 'Delete', onclick: () => { if (confirm(`Delete ${p.title} from this PC? Things you already made are kept.`)) packAct('remove', p.id); } }
     : { textContent: active ? 'Cancel' : noRoom ? 'No room' : `Get ${gb(p.size)}`, disabled: noRoom, onclick: () => packAct(active ? 'cancel' : 'get', p.id) });
   b.setAttribute('aria-label', `${b.textContent}, ${p.title}`);
   b.dataset.key = 'pack ' + p.id;
-  const r = el('div', { className: 'row pic' }, icon(p.id), el('div', {}, el('span', { className: 'name', textContent: p.title }), el('span', { className: 'sub', textContent: sub }),
-    err ? el('span', { className: 'sub bad', textContent: err }) : null), el('div', { className: 'side' }, b));
+  const use = choice && !inUse ? el('button', { textContent: 'Use', onclick: () => { localStorage.setItem('maker ' + kind, p.id); lastList = ''; render(); } }) : null;
+  use?.setAttribute('aria-label', `Use ${p.title}`);
+  const r = el('div', { className: 'row pic' }, icon(kind), el('div', {}, el('span', { className: 'name', textContent: p.title }), el('span', { className: 'sub', textContent: sub }),
+    err ? el('span', { className: 'sub bad', textContent: err }) : null), el('div', { className: 'side' }, b, use));
   if (active) {
     const bar = el('progress', { max: 1, value: p.job.done / p.job.total });
     bar.setAttribute('aria-label', 'Download progress for ' + p.title);
@@ -342,11 +354,11 @@ function mediaBox(x) {
   } else if (x.offer) {
     box.append(el('p', { textContent: `${title(x.offer)} suggests a ${word}: ${x.prompt}` }), el('button', { textContent: `Make this ${word}`, onclick: () => retry(x) }));
   } else if (x.needs) {
-    const p = state?.media?.packs.find((k) => k.id === x.kind);
-    if (p?.ready) box.append(el('p', { textContent: `The ${x.kind} maker is ready.` }), el('button', { className: 'primary', textContent: `Make this ${word}`, onclick: () => retry(x) }));
-    else if (p?.job && !p.job.error) box.append(el('p', { textContent: `Downloading the ${x.kind} maker: ${gb(p.job.done)} of ${gb(p.job.total)}` }));
-    else if (p) box.append(el('p', { textContent: `To make this, first download the ${x.kind} maker.` }),
-      el('button', { className: 'primary', disabled: state.free != null && p.needs > state.free, textContent: `Download ${x.kind} maker (${gb(p.size)})`, onclick: () => packAct('get', p.id) }));
+    const all = packs(x.kind), p = all.find((k) => k.job && !k.job.error);
+    if (maker(x.kind)) box.append(el('p', { textContent: `The ${x.kind} maker is ready.` }), el('button', { className: 'primary', textContent: `Make this ${word}`, onclick: () => retry(x) }));
+    else if (p) box.append(el('p', { textContent: `Downloading ${p.title}: ${gb(p.job.done)} of ${gb(p.job.total)}` }));
+    else if (all.length) box.append(el('p', { textContent: all.length > 1 ? `To make this, first download one of these ${x.kind} makers.` : `To make this, first download the ${x.kind} maker.` }),
+      ...all.map((k) => el('div', { className: 'pick' }, el('button', { className: 'primary', disabled: state.free != null && k.needs > state.free, textContent: `Download ${k.title} (${gb(k.size)})`, onclick: () => packAct('get', k.id) }), el('span', { className: 'sub', textContent: k.about }))));
   } else if (x.error) {
     box.append(el('p', { className: 'bad', textContent: x.error }), el('button', { textContent: 'Try again', onclick: () => retry(x) }));
   } else {
@@ -541,8 +553,8 @@ const subject = (text) => text.replace(/^\s*(please |can you |could you |i want 
 
 async function make(kind, prompt, msg) {
   msg.media = { kind, prompt };
-  if (!state.media?.packs.find((p) => p.id === kind)?.ready) msg.media.needs = true;
-  else try { msg.media.id = (await (await post('/api/make', { kind, prompt })).json()).id; } catch (e) { msg.media.error = e.message; }
+  if (!maker(kind)) msg.media.needs = true;
+  else try { msg.media.id = (await (await post('/api/make', { kind, prompt, maker: maker(kind).id })).json()).id; } catch (e) { msg.media.error = e.message; }
   saveChats();
   await refresh();
 }

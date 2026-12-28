@@ -32,6 +32,7 @@ module.exports = ({ models, turnOn }) => {
   };
   const missing = (p) => p.files.filter((k) => !have(k));
   const ready = (id) => !missing(pack(id)).length;
+  const makers = (kind) => PACKS.filter((p) => p.kind === kind && ready(p.id)).map((p) => p.id); // smartest first, as in media.json
   const sizeOf = (keys) => keys.reduce((n, k) => n + FILES[k].size, 0);
 
   async function hashFile(file) {
@@ -120,24 +121,31 @@ module.exports = ({ models, turnOn }) => {
     return path.join(ENGINE, hit);
   }
 
-  function recipe(kind, prompt, file) {
+  function recipe(maker, prompt, file) {
     const m = target;
     const common = ['-p', prompt, '-s', String(crypto.randomInt(2 ** 31)), '-o', file, '--offload-to-cpu', '--vae-tiling'];
-    if (kind === 'image') return { steps: 4, args: ['-m', m('sdturbo'), '--steps', '4', '--cfg-scale', '1', '-W', '512', '-H', '512', ...common] };
+    // The part that reads the description runs on the processor, because a small graphics card can't hold it as well.
+    const smart = (model, vae, steps) => ({ steps, args: ['--diffusion-model', m(model), '--vae', m(vae), '--llm', m('qwen3'), '--backend', 'te=cpu',
+      '--steps', String(steps), '--cfg-scale', '1', '-W', '768', '-H', '768', ...common] });
+    if (maker === 'image-klein') return smart('klein', 'kleinvae', 4);
+    if (maker === 'image-z') return smart('zimage', 'zvae', 8);
+    if (maker === 'image') return { steps: 4, args: ['-m', m('sdturbo'), '--steps', '4', '--cfg-scale', '1', '-W', '512', '-H', '512', ...common] };
     return { steps: 20, args: ['-M', 'vid_gen', '--diffusion-model', m('wan'), '--t5xxl', m('umt5'), '--vae', m('wanvae'),
       '-n', 'blurry, static, low quality, distorted, text, watermark', '--cfg-scale', '6', '--sampling-method', 'euler', '--flow-shift', '3',
       '--steps', '20', '-W', '480', '-H', '272', '--video-frames', '33', '--fps', '16', '--backend', 'te=cpu', '--temporal-tiling', ...common] };
   }
 
-  function start(kind, rawPrompt) {
+  function start(kind, rawPrompt, wanted) {
     if (!['image', 'video'].includes(kind)) throw new Error('Unknown kind.');
     const prompt = String(rawPrompt || '').replace(/\s+/g, ' ').replace(/^[\s-]+/, '').trim().slice(0, 600);
     if (!prompt) throw new Error(`Describe the ${kind} first.`);
     if (BLOCKED.test(prompt)) throw new Error("This site doesn't make sexual images. Try describing something else.");
     if (job) throw new Error('Something is already being made. Wait for it to finish.');
-    if (!ready(kind)) throw new Error(`The ${kind} maker isn't downloaded yet.`);
+    const able = makers(kind);
+    if (!able.length) throw new Error(`The ${kind} maker isn't downloaded yet.`);
+    const maker = able.includes(wanted) ? wanted : able[0];
     const id = Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
-    job = { id, kind, step: 0, steps: 0, started: Date.now(), child: null, cancelled: false };
+    job = { id, kind, maker, step: 0, steps: 0, started: Date.now(), child: null, cancelled: false };
     run(job, prompt).catch((e) => { errors[id] = e.message; }).finally(() => {
       job = null;
       const back = paused;
@@ -151,7 +159,7 @@ module.exports = ({ models, turnOn }) => {
     fs.mkdirSync(MADE, { recursive: true });
     const name = j.id + (j.kind === 'image' ? '.png' : '.webm');
     const temp = path.join(ROOT, name); // moved into place only once complete
-    const { steps, args } = recipe(j.kind, prompt, temp);
+    const { steps, args } = recipe(j.maker, prompt, temp);
     j.steps = steps;
 
     // A small graphics card can't hold a chat model as well, so switch those off until this is done.
@@ -186,7 +194,7 @@ module.exports = ({ models, turnOn }) => {
   return {
     install, cancelInstall, remove, start,
     busy: () => !!job,
-    ready,
+    ready: (kind) => makers(kind).length > 0,
     cancel(id) { if (job?.id === id) { job.cancelled = true; job.child?.kill(); } },
     stop() { job?.child?.kill(); },
     file: (name) => (/^[a-z0-9]+\.(png|webm)$/.test(name) ? path.join(MADE, name) : null),
@@ -194,10 +202,10 @@ module.exports = ({ models, turnOn }) => {
       packs: PACKS.map((p) => {
         const d = downloads.get(p.id);
         const todo = missing(p);
-        return { id: p.id, title: p.title, about: p.about, ready: !todo.length, size: sizeOf(todo.length ? todo : p.files), needs: sizeOf(todo) + SPARE,
+        return { id: p.id, kind: p.kind, title: p.title, about: p.about, ready: !todo.length, size: sizeOf(todo.length ? todo : p.files), needs: sizeOf(todo) + SPARE,
           job: d && { status: d.status, done: d.done, total: d.total, error: d.error } };
       }),
-      job: job && { id: job.id, kind: job.kind, step: job.step, steps: job.steps, started: job.started },
+      job: job && { id: job.id, kind: job.kind, maker: job.maker, step: job.step, steps: job.steps, started: job.started },
       made: fs.existsSync(MADE) ? fs.readdirSync(MADE) : [],
       errors, paused,
     }),

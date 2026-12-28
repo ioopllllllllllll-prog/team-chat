@@ -305,6 +305,7 @@ main { position: relative; isolation: isolate; background: #01060f; }
 .join .bad, #notHere { font-size: 15px; margin: 0; }
 .join .primary { margin-top: 6px; }
 #shareCode { display: block; margin: 4px 0 10px; color: var(--ink); font: 700 28px/1.3 ui-monospace, Consolas, monospace; letter-spacing: 1px; user-select: all; }
+.pick { display: grid; gap: 4px; justify-items: start; margin-top: 12px; }
 #sites { display: block; margin-top: 8px; }
 #sites[hidden] { display: none; }
 #custom[hidden] { display: none; }

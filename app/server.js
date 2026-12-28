@@ -197,7 +197,7 @@ const server = http.createServer(async (req, res) => {
       case '/api/look-done': await look.done(); return json(res, 200, { ok: true });
       case '/api/share-off': share.stop(); return json(res, 200, { ok: true });
       case '/api/web': return json(res, 200, await web.find(body.text, body.before));
-      case '/api/make': return json(res, 200, { id: media.start(body.kind, body.prompt) });
+      case '/api/make': return json(res, 200, { id: media.start(body.kind, body.prompt, body.maker) });
       case '/api/make-cancel': media.cancel(body.id); return json(res, 200, { ok: true });
       case '/api/pack-get': await media.install(body.pack); return json(res, 200, { ok: true });
       case '/api/pack-cancel': media.cancelInstall(body.pack); return json(res, 200, { ok: true });
