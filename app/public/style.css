@@ -226,7 +226,7 @@ main { position: relative; isolation: isolate; background: #01060f; }
 #shareForm label, #lendForm label { font-size: 14px; }
 #shareOn { margin-top: 10px; overflow-wrap: anywhere; }
 .shareBtns { display: flex; gap: 8px; margin: 10px 0; }
-.guest #custom, .guest #makeImage, .guest #makeVideo, .guest #share { display: none; }
+.guest #custom, #makeImage[hidden], .guest #makeVideo, .guest #share { display: none; }
 #webToggle[aria-pressed=true] { background: #0850c4; border-color: #2f8dff; }
 #webToggle[aria-pressed=false] { color: var(--soft); }
 .sources { font-size: 13.5px; color: var(--soft); margin-top: 10px; }

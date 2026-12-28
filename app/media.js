@@ -135,7 +135,7 @@ module.exports = ({ models, turnOn }) => {
       '--steps', '20', '-W', '480', '-H', '272', '--video-frames', '33', '--fps', '16', '--backend', 'te=cpu', '--temporal-tiling', ...common] };
   }
 
-  function start(kind, rawPrompt, wanted) {
+  function start(kind, rawPrompt, wanted, mark = '') { // mark goes in front of the name, to tell visitors' pictures from the owner's
     if (!['image', 'video'].includes(kind)) throw new Error('Unknown kind.');
     const prompt = String(rawPrompt || '').replace(/\s+/g, ' ').replace(/^[\s-]+/, '').trim().slice(0, 600);
     if (!prompt) throw new Error(`Describe the ${kind} first.`);
@@ -144,7 +144,7 @@ module.exports = ({ models, turnOn }) => {
     const able = makers(kind);
     if (!able.length) throw new Error(`The ${kind} maker isn't downloaded yet.`);
     const maker = able.includes(wanted) ? wanted : able[0];
-    const id = Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
+    const id = mark + Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
     job = { id, kind, maker, step: 0, steps: 0, started: Date.now(), child: null, cancelled: false };
     run(job, prompt).catch((e) => { errors[id] = e.message; }).finally(() => {
       job = null;

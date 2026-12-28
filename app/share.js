@@ -1,6 +1,6 @@
 // Puts a visitor version of the chat online through a free Cloudflare link.
-// Visitors come in through their own small server that only knows how to chat and write websites, so the controls for
-// downloading, deleting, switching and making pictures cannot be reached from the link at all.
+// Visitors come in through their own small server that only knows how to chat, write websites and make pictures, so the
+// controls for downloading, deleting and switching cannot be reached from the link at all.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -38,6 +38,7 @@ module.exports = ({ models, media, web, look, files, port }) => {
   let lastError = null;
   let chats = 0;
   let searches = [];
+  const VISITOR = 'v'; // starts the name of every picture made through the link. The owner's start with the time, so never with this.
 
   // 'same-origin', not 'no-referrer': with that, browsers send "Origin: null" and the passcode form gets refused.
   const safe = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'x-robots-tag': 'noindex, nofollow', 'cache-control': 'no-store',
@@ -59,7 +60,7 @@ module.exports = ({ models, media, web, look, files, port }) => {
   function signedIn(req) {
     const token = /(?:^|;\s*)chat=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '')?.[1];
     const until = token && on.sessions.get(token);
-    return !!until && until > Date.now();
+    return !!until && until > Date.now() && token;
   }
 
   // Counts a guess before checking it, so many at once can't slip through.
@@ -89,10 +90,34 @@ module.exports = ({ models, media, web, look, files, port }) => {
   }
 
   // Visitors can use every model on this PC, and the ones friends lend. One that is off comes on for them, see chat().
-  async function guestState() {
+  async function guestState(who) {
     const s = await models.list();
+    const mine = on?.pictures.get(who) || [], m = media.state();
+    const ready = m.packs.filter((p) => p.kind === 'image' && p.ready).map(({ id, kind, title, size }) => ({ id, kind, title, size, ready: true }));
+    // Each visitor hears only about their own pictures.
+    const pictures = ready.length ? { packs: ready, job: m.job && mine.includes(m.job.id) ? m.job : null, made: m.made.filter((f) => mine.includes(f.split('.')[0])),
+      errors: Object.fromEntries(mine.filter((id) => m.errors[id]).map((id) => [id, m.errors[id].replace(/ Details are in .*/s, ' Try again.')])), paused: [] } : null;
     return { guest: true, build: true, lend: true, lent: lend.list(), pics: !!look.seer(s.installed), seer: look.seer(s.installed), online: s.online, installed: s.installed.map(({ name, size, sees }) => ({ name, size, sees })),
-      running: s.running.map(({ name }) => ({ name })), jobs: {}, loading: [], catalog: files.catalog.map(({ name, title }) => ({ name, title })), free: null, media: null };
+      running: s.running.map(({ name }) => ({ name })), jobs: {}, loading: [], catalog: files.catalog.map(({ name, title }) => ({ name, title })), free: null, media: pictures };
+  }
+
+  // Pictures only, one at a time for the whole PC.
+  async function make(req, res, who) {
+    const body = JSON.parse(await read(req, 20e3));
+    let id;
+    try { id = media.start('image', body.prompt, body.maker, VISITOR); } catch (e) { return json(res, 400, { error: e.message }); }
+    on.pictures.set(who, [...(on.pictures.get(who) || []), id].slice(-50));
+    json(res, 200, { id });
+  }
+  async function cancelMake(req, res, who) {
+    const { id } = JSON.parse(await read(req, 2000));
+    if (on.pictures.get(who)?.includes(id)) media.cancel(id);
+    json(res, 200, { ok: true });
+  }
+  async function picture(res, name) {
+    const file = name.startsWith(VISITOR) && name.endsWith('.png') && media.file(name);
+    const data = file && await fs.promises.readFile(file).catch(() => null);
+    return data ? send(res, 200, 'image/png', data) : json(res, 404, { error: 'Not found' });
   }
 
   async function chat(req, res) {
@@ -156,7 +181,9 @@ module.exports = ({ models, media, web, look, files, port }) => {
       if (at === 'GET /logo.svg') return send(res, 200, 'image/svg+xml', await files.read('logo.svg'));
       if (at === 'POST /unlock') return await unlock(req, res);
       if (at.startsWith('POST /lend/')) return await lend.helper(req, at, read, (code, data) => json(res, code, data)); // these carry their own key
-      if (!signedIn(req)) return at.startsWith('GET ') && !at.includes('/api/') ? send(res, 401, 'text/html; charset=utf-8', askPage()) : json(res, 401, { error: 'Enter the passcode first.' });
+      const who = signedIn(req);
+      if (!who) return at.startsWith('GET ') && !at.includes('/api/') ? send(res, 401, 'text/html; charset=utf-8', askPage()) : json(res, 401, { error: 'Enter the passcode first.' });
+      if (at.startsWith('GET /media/')) return await picture(res, at.slice(11));
       switch (at) {
         case 'GET /': case 'GET /chat': return send(res, 200, 'text/html; charset=utf-8', String(await files.read('index.html')).replace('<body>', '<body class="guest">'));
         case 'GET /app.js': return send(res, 200, 'text/javascript; charset=utf-8', await files.read('app.js'));
@@ -164,11 +191,13 @@ module.exports = ({ models, media, web, look, files, port }) => {
         case 'GET /site-frame': return send(res, 200, 'text/html; charset=utf-8', await files.read('site-frame.html'), build.FRAME);
         case 'GET /style.css': return send(res, 200, 'text/css; charset=utf-8', await files.read('style.css'));
         case 'GET /lend.bat': return send(res, 200, 'application/octet-stream', await lend.program(new URL(req.url, on.url).searchParams.get('name'), on.url), { 'content-disposition': 'attachment; filename="lend-my-models.bat"' });
-        case 'GET /api/state': return json(res, 200, await guestState());
+        case 'GET /api/state': return json(res, 200, await guestState(who));
         case 'POST /api/web':
+        case 'POST /api/make':
+        case 'POST /api/make-cancel':
         case 'POST /api/chat':
           if (!(req.headers['content-type'] || '').startsWith('application/json')) return json(res, 405, { error: 'Not allowed' });
-          return await (at.endsWith('/web') ? search : chat)(req, res);
+          return await ({ 'POST /api/web': search, 'POST /api/make': make, 'POST /api/make-cancel': cancelMake }[at] || chat)(req, res, who);
         default: return json(res, 404, { error: 'Not found' });
       }
     } catch (e) {
@@ -183,6 +212,8 @@ module.exports = ({ models, media, web, look, files, port }) => {
     lastError = error;
     if (!s) return;
     lend.clear();
+    const job = media.state().job;
+    if (job?.id.startsWith(VISITOR)) media.cancel(job.id);
     s.forget?.();
     s.child?.kill();
     s.server?.close();
@@ -222,7 +253,7 @@ module.exports = ({ models, media, web, look, files, port }) => {
     if (pass.length < 8) throw new Error('Use a passcode with at least 8 characters.');
     if (!fs.existsSync(EXE)) await (getting ||= getProgram().finally(() => { getting = null; }));
     if (on) throw new Error('The chat is already online.');
-    const s = on = { salt: crypto.randomBytes(16), sessions: new Map(), guesses: new Map(), url: null };
+    const s = on = { salt: crypto.randomBytes(16), sessions: new Map(), guesses: new Map(), pictures: new Map(), url: null };
     lastError = null;
     try {
       s.hash = await scrypt(pass, s.salt, 32);

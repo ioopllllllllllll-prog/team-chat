@@ -238,7 +238,7 @@ function packRow(p) {
   const use = choice && !inUse ? el('button', { textContent: 'Use', onclick: () => { localStorage.setItem('maker ' + kind, p.id); lastList = ''; render(); } }) : null;
   use?.setAttribute('aria-label', `Use ${p.title}`);
   const r = el('div', { className: 'row pic' }, icon(kind), el('div', {}, el('span', { className: 'name', textContent: p.title }), el('span', { className: 'sub', textContent: sub }),
-    err ? el('span', { className: 'sub bad', textContent: err }) : null), el('div', { className: 'side' }, b, use));
+    err ? el('span', { className: 'sub bad', textContent: err }) : null), el('div', { className: 'side' }, GUEST ? null : b, use));
   if (active) {
     const bar = el('progress', { max: 1, value: p.job.done / p.job.total });
     bar.setAttribute('aria-label', 'Download progress for ' + p.title);
@@ -271,6 +271,7 @@ function render() {
   $('summary').classList.toggle('live', state.online && n > 0);
   renderShare();
   $('lend').hidden = !GUEST || !state.lend;
+  $('makeImage').hidden = GUEST && !maker('image');
 
   const have = new Set(state.installed.map((m) => m.name));
   const groups = [];
@@ -278,7 +279,7 @@ function render() {
     if (have.size) groups.push([GUEST ? 'Models' : 'On this PC', state.installed.map((m) => row(m.name, m)), 'cards']);
     if (state.lent?.length) groups.push(['From friends', state.lent.map(lentRow), 'cards']);
     if (have.size > (GUEST ? 1 : 0)) groups.push(['Work together', [teamRow()], 'cards']);
-    if (state.media) groups.push(['Pictures and video', state.media.packs.map(packRow), 'cards']);
+    if (state.media && (!GUEST || state.media.packs.length > 1)) groups.push(['Pictures and video', state.media.packs.map(packRow), 'cards']);
     const names = [...new Set([...Object.keys(state.jobs), ...state.catalog.map((c) => c.name)])].filter((x) => !have.has(x) && !GUEST);
     const big = (x) => info(x)?.size > BIG;
     const small = names.filter((x) => !big(x)), large = names.filter(big);
@@ -839,11 +840,11 @@ async function send(idea) {
     history.splice(-2);
     if (selected === model && !$('input').value) { $('input').value = text; grow(); }
   }
-  if (!failed && !stopped && !GUEST) {
+  if (!failed && !stopped && (!GUEST || maker('image'))) {
     const tag = TAG.exec(msg.content);
     const asked = asksFor(text);
     const kind = asked || (tag && !model.includes('@') && (tag[1].toLowerCase() === 'video' ? 'video' : 'image'));
-    if (kind) {
+    if (kind && !(GUEST && kind === 'video')) {
       const idea = tag?.[2].trim() || '';
       // Ignore a description that is only a placeholder copied from the instructions.
       const good = idea.length > 7 && !/^(a )?(detailed |visual )*description\b|red fox sleeping in fresh snow/i.test(idea);
