@@ -250,7 +250,6 @@ function render() {
 
   $('offline').hidden = state.online || !!state.away;
   document.body.classList.toggle('away', !!state.away);
-  $('connect').hidden = !state.away || PHONE;
   $('custom').hidden = !!state.away;
   $('sites').hidden = GUEST || !!PC || !state.sites;
   const n = state.running.length;
@@ -408,8 +407,15 @@ const IDEAS = {
   code: ['Write a Python script that renames files in a folder', 'Explain what a for loop does', 'Make a simple HTML page with a button'],
 };
 
-const connect = () => { location.href = `${PC}/connect?site=${encodeURIComponent(location.origin)}`; }; // your PC asks whether to allow this website
-$('connectGo').addEventListener('click', connect);
+const CONNECT = `${PC}/connect?site=${encodeURIComponent(location.origin)}`; // your PC asks whether to allow this website
+// The address means "this computer", so look for Team chat here first instead of opening a dead page.
+async function connect(e) {
+  const go = e.currentTarget, note = $('notHere');
+  go.disabled = true; note.hidden = true;
+  const here = await fetch(PC + '/api/state', { mode: 'no-cors' }).then(() => true, () => false); // any answer at all means it is running
+  if (here) return void (location.href = CONNECT);
+  go.disabled = false; note.hidden = false;
+}
 // The first time, bring the chats over from the PC's own address.
 async function moveIn() {
   if (!PC || localStorage.getItem('moved')) return;
@@ -436,8 +442,12 @@ function joinForm() {
 function welcome(have) {
   const box = (big, small, ...more) => el('div', { className: 'empty' }, el('img', { className: 'hero', src: '/logo.svg', alt: '', width: 194, height: 140 }), el('strong', { textContent: big }), el('p', { textContent: small }), ...more);
   if (state?.away && PHONE) return box('Use your PC from this phone', 'The AI runs on your PC, not on your phone. On your PC, open Team chat, choose Share online and press Put online. Then paste the link it gives you here.', joinForm());
-  if (state?.away) return box('Connect to your PC', 'Your models run on your own computer. Start Team chat there, then press Connect.',
-    el('div', { className: 'connectBtns' }, el('button', { className: 'primary', textContent: 'Connect', onclick: connect }), el('a', { href: '/#get', textContent: 'Get Team chat for your PC' })));
+  if (state?.away) {
+    const note = el('p', { id: 'notHere', className: 'sub bad', hidden: true }, "Team chat isn't running on this computer. If it's on another PC, paste its link above. If it's open here, your browser may be blocking it: ", el('a', { href: CONNECT, textContent: 'open it anyway' }), '.');
+    note.setAttribute('role', 'alert');
+    return box('Connect to your PC', 'The AI runs on the PC that has Team chat. On that PC, choose Share online and press Put online. Then paste the link here.', joinForm(),
+      el('div', { className: 'connectBtns' }, el('button', { textContent: 'Team chat is on this computer', onclick: connect }), el('a', { href: '/#get', textContent: 'Get Team chat' })), note);
+  }
   if (!state?.online) return box(state ? 'Waiting for Ollama' : 'Connecting…', state ? 'Open the Ollama app and this page will reconnect by itself.' : '');
   if (selected === TEAM && have && !canChat(TEAM)) return box('Pick your team', 'Choose at least two models above.');
   if (have && canChat(selected)) return box(...(selected === TEAM ? ['Ask the whole team', 'Every model works on it, then they combine their ideas into one answer.'] : ['Ask it anything', lentBy(selected) ? `Your messages go to ${lentBy(selected).from}'s PC, so ${lentBy(selected).from} could read them.` : GUEST ? 'Your messages go to the PC of the person who shared this link.' : useWeb ? 'It runs on this PC and can look things up online.' : 'It runs on this PC. Your messages are not sent anywhere.']),
