@@ -183,8 +183,10 @@ main { position: relative; isolation: isolate; background: #01060f; }
   body { display: block; }
   aside, main { height: 100dvh; }
   main, body.chatting aside { display: none; }
-  body.chatting main { display: flex; }
+  body.chatting main, body.away main { display: flex; }
   #back { display: block; }
+  /* Not connected: the list is empty, so go straight to what to do next. */
+  body.away aside, body.away #chatHead, body.away #composer { display: none; }
   #chatHead { padding: 12px 16px; gap: 12px; }
   #log { padding: 20px 16px; }
   #teamBar { padding: 10px 16px; }
@@ -299,6 +301,10 @@ main { position: relative; isolation: isolate; background: #01060f; }
 
 #connect button { display: block; margin-top: 10px; }
 .connectBtns { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; align-items: center; }
+.join { display: grid; gap: 8px; margin-top: 22px; text-align: left; }
+.join label { color: var(--ink); }
+.join .bad { font-size: 15px; margin: 0; }
+.join .primary { margin-top: 6px; }
 #sites { display: block; margin-top: 8px; }
 #sites[hidden] { display: none; }
 #custom[hidden] { display: none; }

@@ -6,6 +6,8 @@ const el = (tag, props = {}, ...kids) => {
 };
 // On the public website, Team chat itself still runs on the person's own PC, at this address. Empty when the PC serves the page.
 const PC = document.body.dataset.pc || '';
+// A phone can't run Team chat, so there is no PC to find on it. It joins through a Share online link instead.
+const PHONE = !!PC && (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
 const gb = (b) => (b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.round(b / 1e6) + ' MB');
 
 // Small drawings beside models and buttons. Fixed markup only, never anything typed or downloaded.
@@ -247,7 +249,8 @@ function render() {
   lastList = key;
 
   $('offline').hidden = state.online || !!state.away;
-  $('connect').hidden = !state.away;
+  document.body.classList.toggle('away', !!state.away);
+  $('connect').hidden = !state.away || PHONE;
   $('custom').hidden = !!state.away;
   $('sites').hidden = GUEST || !!PC || !state.sites;
   const n = state.running.length;
@@ -417,8 +420,22 @@ async function moveIn() {
   location.reload();
 }
 
+// Only ever opens the kind of address Share online makes.
+function joinForm() {
+  const field = el('input', { id: 'joinLink', inputMode: 'url', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, required: true, placeholder: 'Paste the link here' });
+  const bad = el('p', { className: 'sub bad', hidden: true, textContent: "That isn't a Share online link. It ends in trycloudflare.com." });
+  bad.setAttribute('role', 'alert');
+  return el('form', { className: 'join', onsubmit: (e) => {
+    e.preventDefault();
+    const host = /^(?:https:\/\/)?([a-z0-9-]+\.trycloudflare\.com)(?:\/\S*)?$/i.exec(field.value.trim())?.[1];
+    bad.hidden = !!host;
+    if (host) location.href = `https://${host}/`;
+  } }, el('label', { htmlFor: 'joinLink', textContent: 'Share online link' }), field, bad, el('button', { className: 'primary', textContent: 'Open chat' }));
+}
+
 function welcome(have) {
   const box = (big, small, ...more) => el('div', { className: 'empty' }, el('img', { className: 'hero', src: '/logo.svg', alt: '', width: 194, height: 140 }), el('strong', { textContent: big }), el('p', { textContent: small }), ...more);
+  if (state?.away && PHONE) return box('Use your PC from this phone', 'The AI runs on your PC, not on your phone. On your PC, open Team chat, choose Share online and press Put online. Then paste the link it gives you here.', joinForm());
   if (state?.away) return box('Connect to your PC', 'Your models run on your own computer. Start Team chat there, then press Connect.',
     el('div', { className: 'connectBtns' }, el('button', { className: 'primary', textContent: 'Connect', onclick: connect }), el('a', { href: '/#get', textContent: 'Get Team chat for your PC' })));
   if (!state?.online) return box(state ? 'Waiting for Ollama' : 'Connecting…', state ? 'Open the Ollama app and this page will reconnect by itself.' : '');
@@ -851,6 +868,7 @@ async function refresh() {
   const mine = ++seq;
   let next;
   try {
+    if (PHONE) throw 0;
     const res = await fetch(PC + '/api/state');
     if (GUEST && res.status === 401) return location.reload(); // the passcode is needed again
     next = await res.json();
